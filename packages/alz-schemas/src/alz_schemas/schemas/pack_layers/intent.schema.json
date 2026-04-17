@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/pack_layers/intent/v1.0.0",
+  "title": "IntentDefinition",
+  "description": "Top-level composition for an intent. Audience: intake UX + interpreter (design doc §6.7).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "description", "parameter_schema", "composition"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "enum": [
+        "bootstrap_workload",
+        "decommission_workload",
+        "rotate_standards_pack",
+        "apply_drift_remediation",
+        "provision_state_backend"
+      ]
+    },
+    "description": { "type": "string", "minLength": 1 },
+    "parameter_schema": {
+      "type": "object",
+      "description": "JSON Schema fragment. At interpret time it refines/overrides the base per-intent parameters schema."
+    },
+    "composition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modules"],
+      "properties": {
+        "always_enforce": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "conditional": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when", "enforce"],
+            "properties": {
+              "when": { "type": "object" },
+              "enforce": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "modules": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["primary"],
+          "properties": {
+            "primary": { "type": "string", "minLength": 1 },
+            "additional": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            }
+          }
+        },
+        "evidence_always": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "evidence_conditional": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when", "collect"],
+            "properties": {
+              "when": { "type": "object" },
+              "collect": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

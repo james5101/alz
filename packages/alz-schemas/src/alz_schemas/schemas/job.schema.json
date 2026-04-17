@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/job/v1.0.0",
+  "title": "Job",
+  "description": "A signed declarative document describing a unit of work. See design doc §5.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id",
+    "schema_version",
+    "submitted_at",
+    "submitted_by",
+    "correlation_id",
+    "intent_type",
+    "parameters",
+    "standards_pack",
+    "policy_constraints",
+    "approval_policy",
+    "evidence_requirements",
+    "signature"
+  ],
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Crockford base32 ULID."
+    },
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "submitted_by": { "$ref": "#/$defs/Submitter" },
+    "correlation_id": {
+      "type": ["string", "null"],
+      "description": "Optional cross-system correlation identifier. Required field; may be null."
+    },
+    "intent_type": {
+      "type": "string",
+      "description": "Closed enum. Grow deliberately with a design review per addition (design doc §5.4).",
+      "enum": [
+        "bootstrap_workload",
+        "decommission_workload",
+        "rotate_standards_pack",
+        "apply_drift_remediation",
+        "provision_state_backend"
+      ]
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Shape is determined by intent_type. Validated against a per-intent schema in a second pass."
+    },
+    "standards_pack": { "$ref": "#/$defs/PackRef" },
+    "policy_constraints": {
+      "type": "object",
+      "description": "Customer-defined guardrails applied on top of pack rules. Effective rules = union, with deny precedence."
+    },
+    "approval_policy": { "$ref": "#/$defs/ApprovalPolicy" },
+    "evidence_requirements": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "signature": { "$ref": "#/$defs/Signature" }
+  },
+  "$defs": {
+    "Submitter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "auth_method"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["user", "service_account"] },
+        "id": { "type": "string", "minLength": 1 },
+        "auth_method": { "type": "string", "enum": ["oidc"] },
+        "auth_issuer": { "type": "string", "format": "uri" }
+      }
+    },
+    "PackRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "Strict semver. Must be pinned; never 'latest' (design doc §5.2, field 4)."
+        }
+      }
+    },
+    "ApprovalPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy_name"],
+      "properties": {
+        "policy_name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "Signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "value"],
+      "properties": {
+        "algorithm": { "type": "string", "enum": ["ed25519"] },
+        "key_id": { "type": "string", "minLength": 1 },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Base64-encoded detached signature over canonical JSON of fields 1–7."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+# Template for a valid bootstrap_workload plan. Tests sign this on the fly
+# with the session-scoped test keypair, then mutate copies as needed.
+plan_id: 01HF8K2P3RQ5M7XZW4V8B6DQ9K
+plan_schema_version: "1.0.0"
+intent_type: bootstrap_workload
+produced_at: 2026-04-16T14:23:11Z
+produced_by:
+  kind: interpreter
+  id: acme-interpreter
+  version: "alz-interpret@1.0.0"
+
+lineage:
+  job_id: 01HF8K2N3RQ5M7XZW4V8B6DQ2P
+  job_digest: sha256:a3f5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5
+  pack:
+    id: soc2-type2-aws
+    version: "2.3.1"
+    hash: sha256:b4c6d8e0f2a4c6e8a0c2e4f6a8c0e2f4a6c8e0f2a4c6e8a0c2e4f6a8c0e2f4a6
+
+read_only: false
+
+effective_policy:
+  rules_enforced:
+    - iam-no-wildcard-actions
+    - cloudtrail-multi-region
+    - s3-block-public-access
+    - kms-cmk-required-restricted
+    - vpc-flow-logs-enabled
+    - backup-policy-attached
+  customer_constraints:
+    allowed_regions: [us-east-1, us-east-2]
+    max_monthly_cost_usd: 500
+
+operations:
+  - op: apply_terraform_module
+    op_id: op-provision-account
+    module:
+      id: aws-workload-account
+      source: git::https://github.com/acme/terraform-modules.git//aws-workload-account
+      version: "3.4.2"
+      hash: sha256:c7b3a4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3
+    inputs:
+      workload_name: payments-ledger
+      environment: staging
+      data_classification: restricted
+      region: us-east-1
+      cost_center: cc-4471
+      team_ownership: payments-platform
+    workspace: payments-ledger-staging
+
+  - op: evaluate_rule
+    op_id: op-eval-iam-wildcards
+    rule_id: iam-no-wildcard-actions
+    target:
+      type: workspace
+      ref: payments-ledger-staging
+    depends_on: [op-provision-account]
+
+  - op: collect_evidence
+    op_id: op-collect-iam-hashes
+    evidence_id: iam-policy-hashes
+    target:
+      type: workspace
+      ref: payments-ledger-staging
+    depends_on: [op-provision-account]
+
+review_summary:
+  estimated_monthly_cost_usd: 180.50
+  touches_ous: [payments]
+  touches_regions: [us-east-1]
+  rules_to_enforce_count: 6
+  evidence_to_produce:
+    - iam_policy_hashes
+    - resource_inventory

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/pack_layers/module/v1.0.0",
+  "title": "ModuleDefinition",
+  "description": "A pinned Terraform module that implements rules. Audience: interpreter (design doc §6.5).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "module_source",
+    "module_version",
+    "module_hash",
+    "implements_rules",
+    "inputs"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$"
+    },
+    "module_source": { "type": "string", "minLength": 1 },
+    "module_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "module_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "implements_rules": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Rules this module is intended to satisfy by construction. Rules are STILL re-evaluated post-apply (design doc §6.10)."
+    },
+    "applicable_when": {
+      "type": "object",
+      "description": "Predicates gating applicability. Matched at interpret time."
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required"],
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "optional": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "outputs_attestations": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/plan/v1.0.0",
+  "title": "Plan",
+  "description": "The interpret/execute boundary document. Produced by interpret, consumed by execute. See design doc §4.3–§4.4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plan_id",
+    "plan_schema_version",
+    "intent_type",
+    "produced_at",
+    "produced_by",
+    "lineage",
+    "read_only",
+    "effective_policy",
+    "operations",
+    "review_summary",
+    "signatures"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Crockford base32 ULID."
+    },
+    "plan_schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "intent_type": {
+      "type": "string",
+      "enum": [
+        "bootstrap_workload",
+        "decommission_workload",
+        "rotate_standards_pack",
+        "apply_drift_remediation",
+        "provision_state_backend"
+      ],
+      "description": "Must match the intent_type of the originating job."
+    },
+    "produced_at": { "type": "string", "format": "date-time" },
+    "produced_by": { "$ref": "#/$defs/Producer" },
+    "lineage": { "$ref": "#/$defs/Lineage" },
+    "read_only": {
+      "type": "boolean",
+      "description": "If true, execute stage must refuse any operation in a mutating op-type whitelist. Belt-and-suspenders beyond the op-type registry check."
+    },
+    "effective_policy": { "$ref": "#/$defs/EffectivePolicy" },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered list of typed operations. Each item's full shape is validated by the per-op schema in a second pass.",
+      "items": {
+        "type": "object",
+        "required": ["op", "op_id"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["apply_terraform_module", "evaluate_rule", "collect_evidence"]
+          },
+          "op_id": {
+            "type": "string",
+            "pattern": "^op-[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
+          }
+        }
+      }
+    },
+    "review_summary": { "$ref": "#/$defs/ReviewSummary" },
+    "signatures": { "$ref": "#/$defs/PlanSignatures" }
+  },
+  "$defs": {
+    "Producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "version"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["interpreter"] },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "Hash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "Content-addressable hash. sha256 in lowercase hex."
+    },
+    "PackHashRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "hash"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "hash": { "$ref": "#/$defs/Hash" }
+      }
+    },
+    "Lineage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["job_id", "job_digest", "pack"],
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "job_digest": {
+          "$ref": "#/$defs/Hash",
+          "description": "sha256 of the canonical bytes of the full signed job document. Binds this plan to the exact job that produced it."
+        },
+        "pack": { "$ref": "#/$defs/PackHashRef" }
+      }
+    },
+    "EffectivePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rules_enforced", "customer_constraints"],
+      "properties": {
+        "rules_enforced": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Resolved union of pack rules and customer constraints, as rule_ids from the pack's rules/ layer."
+        },
+        "customer_constraints": {
+          "type": "object",
+          "description": "Snapshot of the job's policy_constraints as resolved at interpret time."
+        }
+      }
+    },
+    "ReviewSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "touches_ous",
+        "touches_regions",
+        "rules_to_enforce_count",
+        "evidence_to_produce"
+      ],
+      "properties": {
+        "estimated_monthly_cost_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional. Omitted when the interpreter cannot estimate."
+        },
+        "touches_ous": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "touches_regions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "rules_to_enforce_count": { "type": "integer", "minimum": 0 },
+        "evidence_to_produce": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "InterpreterSignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "value"],
+      "properties": {
+        "algorithm": { "type": "string", "enum": ["ed25519"] },
+        "key_id": { "type": "string", "minLength": 1 },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Base64-encoded signature over the canonical plan bytes (all fields except signatures)."
+        }
+      }
+    },
+    "ApproverSignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "value", "approved_at"],
+      "properties": {
+        "algorithm": { "type": "string", "enum": ["ed25519"] },
+        "key_id": { "type": "string", "minLength": 1 },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Base64-encoded signature over the same canonical plan bytes the interpreter signed."
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "NOT cryptographically bound in v1. Stored for audit display only."
+        }
+      }
+    },
+    "PlanSignatures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interpreter", "approvers"],
+      "properties": {
+        "interpreter": { "$ref": "#/$defs/InterpreterSignature" },
+        "approvers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ApproverSignature" },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

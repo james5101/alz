@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/operations/evaluate_rule/v1.0.0",
+  "title": "EvaluateRuleOperation",
+  "description": "Read-only op. Evaluates a rule from the pack against provisioned state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["op", "op_id", "rule_id", "target"],
+  "properties": {
+    "op": { "type": "string", "const": "evaluate_rule" },
+    "op_id": {
+      "type": "string",
+      "pattern": "^op-[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
+    },
+    "rule_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Matches an id in the pack's rules/ layer."
+    },
+    "target": { "$ref": "#/$defs/Target" },
+    "depends_on": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^op-[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "Target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "ref"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["workspace", "account", "resource"]
+        },
+        "ref": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

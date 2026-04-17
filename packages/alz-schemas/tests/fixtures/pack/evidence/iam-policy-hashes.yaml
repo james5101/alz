@@ -1,0 +1,32 @@
+id: iam-policy-hashes
+satisfies_controls:
+  - CC6.1
+produced_by_modules:
+  - aws-workload-account
+schema:
+  type: object
+  required:
+    - account_id
+    - policies
+  properties:
+    account_id:
+      type: string
+    policies:
+      type: array
+      items:
+        type: object
+        required:
+          - policy_arn
+          - sha256
+        properties:
+          policy_arn:
+            type: string
+          sha256:
+            type: string
+            pattern: "^[a-f0-9]{64}$"
+collection_method:
+  type: aws-sdk
+signing:
+  required: true
+  algorithm: ed25519
+  signer: runner

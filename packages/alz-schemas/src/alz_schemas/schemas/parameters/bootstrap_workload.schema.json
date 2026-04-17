@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/parameters/bootstrap_workload/v1.0.0",
+  "title": "BootstrapWorkloadParameters",
+  "description": "Parameters for the bootstrap_workload intent (design doc §5.3, §6.7).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "workload_name",
+    "environment",
+    "cloud_provider",
+    "region",
+    "team_ownership",
+    "data_classification",
+    "compliance_scope"
+  ],
+  "properties": {
+    "workload_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}[a-z0-9]$",
+      "description": "DNS-safe lower-kebab identifier, 3–64 chars."
+    },
+    "environment": {
+      "type": "string",
+      "enum": ["dev", "staging", "prod", "sandbox"]
+    },
+    "cloud_provider": {
+      "type": "string",
+      "enum": ["aws"],
+      "description": "v1: AWS only."
+    },
+    "region": {
+      "type": "string",
+      "minLength": 1
+    },
+    "team_ownership": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data_classification": {
+      "type": "string",
+      "enum": ["public", "internal", "confidential", "restricted"]
+    },
+    "compliance_scope": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "cost_center": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

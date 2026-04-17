@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/pack_layers/rule/v1.0.0",
+  "title": "Rule",
+  "description": "A single checkable requirement. Audience: interpreter + attest stage (design doc §6.4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "satisfies_controls", "enforcement", "rationale"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*[a-z0-9]$"
+    },
+    "satisfies_controls": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "applicable_when": {
+      "type": "object",
+      "description": "Predicates that gate whether this rule applies to a job. Matched against job parameters at interpret time."
+    },
+    "enforcement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "check_type", "expression"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["deny", "warn"] },
+        "check_type": { "type": "string", "enum": ["policy", "runtime", "composite"] },
+        "expression": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["policy-document-scan"],
+              "description": "v1: only policy-document-scan is defined. Expression DSL is design doc §10's next conversation."
+            }
+          }
+        }
+      }
+    },
+    "rationale": { "type": "string", "minLength": 1 },
+    "remediation_hint": { "type": "string" },
+    "exceptions_allowed": { "type": "boolean" }
+  }
+}

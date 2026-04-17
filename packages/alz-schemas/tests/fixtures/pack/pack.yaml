@@ -1,0 +1,10 @@
+id: soc2-aws-partial
+version: 0.1.0
+schema_version: "1.0.0"
+framework: SOC2
+framework_version: "2017 TSC"
+cloud_providers:
+  - aws
+supported_intents:
+  - bootstrap_workload
+description: Minimal partial SOC 2 pack covering a single logical-access control.

@@ -1,0 +1,45 @@
+# Template for a valid bootstrap_workload job. Tests sign this on the fly
+# with a session-scoped test keypair, then mutate copies as needed.
+job_id: 01HF8K2N3RQ5M7XZW4V8B6DQ2P
+schema_version: "1.0.0"
+submitted_at: 2026-04-16T14:22:08Z
+submitted_by:
+  kind: user
+  id: james@acmefinance.com
+  auth_method: oidc
+  auth_issuer: https://sso.acmefinance.com
+correlation_id: null
+
+intent_type: bootstrap_workload
+
+parameters:
+  workload_name: payments-ledger
+  environment: staging
+  cloud_provider: aws
+  region: us-east-1
+  team_ownership: payments-platform
+  data_classification: restricted
+  compliance_scope: [soc2]
+  cost_center: cc-4471
+
+standards_pack:
+  id: soc2-type2-aws
+  version: "2.3.1"
+
+policy_constraints:
+  allowed_regions: [us-east-1, us-east-2]
+  forbidden_ous: [prod, shared-services]
+  max_monthly_cost_usd: 500
+  require_kms_cmk: true
+  forbidden_iam_actions: ["iam:*", "*:*"]
+
+approval_policy:
+  policy_name: two-person-restricted-data
+
+evidence_requirements:
+  - resource_inventory
+  - iam_policy_hashes
+  - encryption_at_rest_verified
+  - vpc_flow_logs_enabled
+  - cloudtrail_enabled_and_immutable
+  - backup_policy_attached

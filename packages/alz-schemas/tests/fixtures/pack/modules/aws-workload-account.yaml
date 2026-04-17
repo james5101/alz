@@ -1,0 +1,16 @@
+id: aws-workload-account
+module_source: git::https://example.invalid/alz/terraform-aws-workload-account.git
+module_version: 0.1.0
+module_hash: sha256:0000000000000000000000000000000000000000000000000000000000000001
+implements_rules:
+  - iam-no-wildcard-actions
+applicable_when: {}
+inputs:
+  required:
+    - workload_name
+    - environment
+    - region
+  optional:
+    - cost_center
+outputs_attestations:
+  - iam-policy-hashes

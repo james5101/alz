@@ -1,0 +1,17 @@
+id: bootstrap_workload
+description: Bootstrap an AWS workload account wired into the landing zone.
+parameter_schema:
+  type: object
+  required:
+    - workload_name
+    - environment
+composition:
+  always_enforce:
+    - iam-no-wildcard-actions
+  conditional: []
+  modules:
+    primary: aws-workload-account
+    additional: []
+  evidence_always:
+    - iam-policy-hashes
+  evidence_conditional: []

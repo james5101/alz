@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/operations/apply_terraform_module/v1.0.0",
+  "title": "ApplyTerraformModuleOperation",
+  "description": "The only mutating op type in v1. Applies a pinned Terraform module with resolved inputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["op", "op_id", "module", "inputs", "workspace"],
+  "properties": {
+    "op": { "type": "string", "const": "apply_terraform_module" },
+    "op_id": {
+      "type": "string",
+      "pattern": "^op-[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "version", "hash"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Terraform module source URL. Must match the source in the pack's modules layer."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "description": "Fully-resolved variable map. No templating, no references — every value is concrete."
+    },
+    "workspace": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Terraform workspace identifier. Scopes state."
+    },
+    "depends_on": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^op-[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

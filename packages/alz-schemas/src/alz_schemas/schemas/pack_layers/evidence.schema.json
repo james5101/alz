@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/pack_layers/evidence/v1.0.0",
+  "title": "EvidenceDefinition",
+  "description": "Schema + collection method for an evidence artifact. Audience: attest stage + auditor (design doc §6.6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "satisfies_controls", "schema", "collection_method", "signing"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*[a-z0-9]$"
+    },
+    "satisfies_controls": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "produced_by_modules": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "schema": {
+      "type": "object",
+      "description": "JSON Schema fragment describing the evidence artifact shape. Validated opaquely in v1."
+    },
+    "collection_method": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["aws-sdk", "terraform-output", "file-read"]
+        }
+      }
+    },
+    "signing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "algorithm", "signer"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "algorithm": { "type": "string", "enum": ["ed25519"] },
+        "signer": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

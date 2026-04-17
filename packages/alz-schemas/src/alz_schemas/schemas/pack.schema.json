@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/pack/v1.0.0",
+  "title": "PackManifest",
+  "description": "Top-level manifest for a standards pack. See design doc §6.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "schema_version",
+    "framework",
+    "framework_version",
+    "cloud_providers",
+    "supported_intents"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "framework": { "type": "string", "minLength": 1 },
+    "framework_version": { "type": "string", "minLength": 1 },
+    "cloud_providers": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["aws"] },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "supported_intents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "bootstrap_workload",
+          "decommission_workload",
+          "rotate_standards_pack",
+          "apply_drift_remediation",
+          "provision_state_backend"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "description": { "type": "string" }
+  }
+}

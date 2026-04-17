@@ -1,0 +1,14 @@
+id: iam-no-wildcard-actions
+satisfies_controls:
+  - CC6.1
+applicable_when: {}
+enforcement:
+  mode: deny
+  check_type: policy
+  expression:
+    type: policy-document-scan
+rationale: |
+  Wildcard Actions (e.g. "*") in IAM policies grant unbounded privileges and
+  violate least-privilege expectations under CC6.1.
+remediation_hint: Replace "*" with explicit service:Action entries.
+exceptions_allowed: false

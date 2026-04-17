@@ -1,0 +1,47 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+uv.lock
+
+# editors
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code scratch
+.claude/
+
+# Demo artifacts — NEVER commit these
+# .demo-key.json holds an ed25519 private key.
+.demo-key.json
+.demo.db
+.demo.db-shm
+.demo.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Coverage extras
+.coverage.*
+
+
+.claude

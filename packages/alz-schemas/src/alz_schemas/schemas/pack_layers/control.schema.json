@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/pack_layers/control/v1.0.0",
+  "title": "Control",
+  "description": "An authoritative framework-control record. Audience: auditor (design doc §6.3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "framework", "framework_version", "title", "statement", "category"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9.-]*[A-Z0-9]$",
+      "description": "Framework control id, e.g. CC6.1, AC-1."
+    },
+    "framework": { "type": "string", "minLength": 1 },
+    "framework_version": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "statement": { "type": "string", "minLength": 1 },
+    "category": { "type": "string", "minLength": 1 },
+    "audit_artifacts_required": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "related_controls": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "source": { "type": "string", "format": "uri" }
+  }
+}
