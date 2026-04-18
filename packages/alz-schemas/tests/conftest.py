@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
-from alz_schemas.signing import sign_job, sign_plan
+from alz_schemas.signing import sign_evidence, sign_job, sign_plan
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 TEST_KEY_ID = "test-key-2026-q2"
@@ -183,5 +183,48 @@ def sign_plan_fn(
 ) -> Callable[..., dict[str, Any]]:
     def _sign(doc: dict[str, Any], *, approvers: int = 0) -> dict[str, Any]:
         return _finalize_and_sign_plan(doc, private_key, approvers=approvers)
+
+    return _sign
+
+
+# ---------------------------------------------------------------------------
+# Evidence artifact fixtures
+# ---------------------------------------------------------------------------
+
+
+def _finalize_and_sign_evidence(
+    doc: dict[str, Any], private_key: Ed25519PrivateKey
+) -> dict[str, Any]:
+    normalized = _json_normalize(copy.deepcopy(doc))
+    assert isinstance(normalized, dict)
+    normalized.pop("signature", None)
+    signature_bytes = sign_evidence(normalized, private_key)
+    normalized["signature"] = {
+        "algorithm": "ed25519",
+        "key_id": TEST_KEY_ID,
+        "value": base64.b64encode(signature_bytes).decode("ascii"),
+    }
+    return normalized
+
+
+@pytest.fixture
+def unsigned_evidence_artifact() -> dict[str, Any]:
+    return _json_normalize(copy.deepcopy(_load_yaml("valid_evidence_artifact.yaml")))
+
+
+@pytest.fixture
+def signed_evidence_artifact(
+    unsigned_evidence_artifact: dict[str, Any],
+    private_key: Ed25519PrivateKey,
+) -> dict[str, Any]:
+    return _finalize_and_sign_evidence(unsigned_evidence_artifact, private_key)
+
+
+@pytest.fixture
+def sign_evidence_fn(
+    private_key: Ed25519PrivateKey,
+) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    def _sign(doc: dict[str, Any]) -> dict[str, Any]:
+        return _finalize_and_sign_evidence(doc, private_key)
 
     return _sign

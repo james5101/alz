@@ -4,7 +4,13 @@ Steps:
   1. Submit a signed bootstrap_workload job.
   2. Poll /v1/jobs/next as a pretend runner, lease the job.
   3. Sign a plan whose lineage points at the leased job, upload it.
-  4. GET /v1/jobs/{id} and print the final state.
+  4. Post a signed approver block against the stored plan.
+  5. Poll /v1/jobs/next?stage=execute, lease the approved job.
+  6. Post an execution result (success).
+  7. Upload one signed evidence artifact per required evidence_id; the
+     final artifact flips the job to COMPLETE.
+  8. GET /v1/jobs/{id} and print the final state.
+  9. Demonstrate duplicate-job and tampered-signature rejections.
 
 Requires ``scripts/demo_server.py`` to be running on localhost:8765.
 """
@@ -24,7 +30,7 @@ import httpx
 import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from alz_schemas.signing import sign_job, sign_plan
+from alz_schemas.signing import sign_evidence, sign_job, sign_plan
 
 BASE_URL = "http://127.0.0.1:8765"
 KEY_PATH = Path(".demo-key.json")
@@ -128,25 +134,99 @@ def main() -> int:
     print(f"POST /v1/jobs/{job_id}/plan -> {r.status_code} {r.json()}")
     r.raise_for_status()
 
-    # 4. Final status.
-    _print_step(4, "read final status")
+    # 4. Approve.
+    _print_step(4, "post approver signature")
+    approver_sig_bytes = sign_plan(
+        {k: v for k, v in signed_plan.items() if k != "signatures"}, priv
+    )
+    approval = {
+        "algorithm": "ed25519",
+        "key_id": key_id,
+        "value": base64.b64encode(approver_sig_bytes).decode(),
+        "approved_at": _json_normalize(datetime.now(timezone.utc)),
+    }
+    r = client.post(f"/v1/jobs/{job_id}/approvals", json=approval)
+    print(f"POST /v1/jobs/{job_id}/approvals -> {r.status_code} {r.json()}")
+    r.raise_for_status()
+
+    # 5. Lease for execute.
+    _print_step(5, "runner leases for execute")
+    r = client.get(
+        "/v1/jobs/next",
+        params={"runner_id": "demo-runner", "stage": "execute"},
+    )
+    leased_exec = r.json()
+    print(
+        f"GET /v1/jobs/next?stage=execute -> {r.status_code} "
+        f"state={leased_exec['state']} leased_by={leased_exec['leased_by']}"
+    )
+    r.raise_for_status()
+
+    # 6. Post execution result (success).
+    _print_step(6, "post execution result (success)")
+    exec_result = {
+        "status": "success",
+        "runner_id": "demo-runner",
+        "completed_at": _json_normalize(datetime.now(timezone.utc)),
+        "operation_results": [
+            {"op_id": op["op_id"], "status": "success"}
+            for op in signed_plan["operations"]
+        ],
+    }
+    r = client.post(f"/v1/jobs/{job_id}/execution", json=exec_result)
+    print(f"POST /v1/jobs/{job_id}/execution -> {r.status_code} {r.json()}")
+    r.raise_for_status()
+
+    # 7. Attest: upload one artifact per required evidence_id.
+    _print_step(7, "upload signed evidence artifacts")
+    required_ids: list[str] = signed_job["evidence_requirements"]
+    for eid in required_ids:
+        artifact = {
+            "evidence_artifact_id": _fresh_ulid(),
+            "evidence_schema_version": "1.0.0",
+            "evidence_id": eid,
+            "job_id": job_id,
+            "plan_id": signed_plan["plan_id"],
+            "produced_at": _json_normalize(datetime.now(timezone.utc)),
+            "produced_by": {
+                "kind": "runner",
+                "id": "demo-runner",
+                "version": "alz-runner@demo",
+            },
+            "payload": {"stub": True, "evidence_id": eid},
+        }
+        artifact_sig = sign_evidence(artifact, priv)
+        artifact["signature"] = {
+            "algorithm": "ed25519",
+            "key_id": key_id,
+            "value": base64.b64encode(artifact_sig).decode(),
+        }
+        r = client.post(f"/v1/jobs/{job_id}/evidence", json=artifact)
+        body = r.json()
+        print(
+            f"  POST .../evidence [{eid}] -> {r.status_code} "
+            f"state={body.get('state')} outstanding={body.get('outstanding')}"
+        )
+        r.raise_for_status()
+
+    # 8. Final status.
+    _print_step(8, "read final status")
     r = client.get(f"/v1/jobs/{job_id}")
     final = r.json()
     print(f"GET /v1/jobs/{job_id} -> {r.status_code}")
     print(f"  state={final['state']}")
-    print(f"  plan present: {final['plan'] is not None}")
     print(f"  plan.plan_id={final['plan']['plan_id']}")
-    print(f"  plan.lineage.job_id={final['plan']['lineage']['job_id']}")
-    print(f"  plan.operations count: {len(final['plan']['operations'])}")
+    print(f"  execution_result.status={final['execution_result']['status']}")
+    print(f"  evidence_artifacts count={len(final['evidence_artifacts'])}")
 
-    # 5. Demonstrate rejection: submit same job again -> 409.
-    _print_step(5, "negative: resubmit same job -> 409")
+    # 9. Demonstrate rejection: submit same job again -> 409.
+    _print_step(9, "negative: resubmit same job -> 409")
     r = client.post("/v1/jobs", json=signed_job)
     print(f"POST /v1/jobs (dup) -> {r.status_code} {r.json()}")
     assert r.status_code == 409
 
-    # 6. Demonstrate rejection: tampered signature -> 401.
-    _print_step(6, "negative: tamper with signed job -> 401")
+    # 10. Demonstrate rejection: tampered signature -> 401.
+    _print_step(10, "negative: tamper with signed job -> 401")
     tampered = copy.deepcopy(signed_job)
     tampered["job_id"] = _fresh_ulid()  # make it a "new" job_id
     tampered["parameters"]["workload_name"] = "tampered-after-signing"

@@ -33,6 +33,7 @@ from typing import Any
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from jsonschema import Draft202012Validator
 
+from alz_schemas.evidence import EvidenceArtifact
 from alz_schemas.job import Job
 from alz_schemas.pack import (
     Control,
@@ -43,7 +44,11 @@ from alz_schemas.pack import (
     Rule,
 )
 from alz_schemas.plan import MUTATING_OP_TYPES, Plan
-from alz_schemas.signing import verify_job_signature, verify_plan_signature
+from alz_schemas.signing import (
+    verify_evidence_signature,
+    verify_job_signature,
+    verify_plan_signature,
+)
 
 
 class ValidationError(Exception):
@@ -110,6 +115,14 @@ def _operation_schemas() -> dict[str, dict[str, Any]]:
             (ops_dir / "collect_evidence.schema.json").read_text(encoding="utf-8")
         ),
     }
+
+
+@cache
+def _evidence_schema() -> dict[str, Any]:
+    text = (
+        resources.files("alz_schemas.schemas") / "evidence_artifact.schema.json"
+    ).read_text(encoding="utf-8")
+    return json.loads(text)
 
 
 @cache
@@ -327,6 +340,58 @@ def validate_plan(doc: Mapping[str, Any], key_resolver: PublicKeyResolver) -> Pl
         _verify_one_signature(doc, approver_sig, key_resolver, f"approver[{idx}]")
 
     return Plan.model_validate(doc)
+
+
+# ---------------------------------------------------------------------------
+# Evidence artifact validation
+# ---------------------------------------------------------------------------
+
+
+def validate_evidence_structure(doc: Mapping[str, Any]) -> None:
+    """Validate an evidence artifact's envelope shape. Raises on failure."""
+    errors = sorted(
+        Draft202012Validator(_evidence_schema()).iter_errors(doc),
+        key=lambda e: list(e.absolute_path),
+    )
+    if errors:
+        raise SchemaValidationError(
+            f"Evidence artifact failed schema validation: {_format_errors('', errors)}"
+        )
+
+
+def validate_evidence(
+    doc: Mapping[str, Any], key_resolver: PublicKeyResolver
+) -> EvidenceArtifact:
+    """Validate structure + signature and return the typed :class:`EvidenceArtifact`.
+
+    Per-``evidence_id`` payload schema validation is deliberately out of
+    scope here; the control plane / runner wires that in using the pack's
+    evidence definition.
+    """
+    validate_evidence_structure(doc)
+
+    sig_block = doc["signature"]
+    key_id = sig_block["key_id"]
+    try:
+        public_key = key_resolver(key_id)
+    except KeyError as exc:
+        raise SignatureValidationError(
+            f"No public key registered for key_id={key_id!r}."
+        ) from exc
+
+    try:
+        signature_bytes = base64.b64decode(sig_block["value"], validate=True)
+    except (ValueError, TypeError) as exc:
+        raise SignatureValidationError(
+            f"Evidence signature value is not valid base64: {exc}"
+        ) from exc
+
+    if not verify_evidence_signature(doc, signature_bytes, public_key):
+        raise SignatureValidationError(
+            "Signature does not verify against the canonical evidence payload."
+        )
+
+    return EvidenceArtifact.model_validate(doc)
 
 
 # ---------------------------------------------------------------------------

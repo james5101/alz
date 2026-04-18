@@ -11,6 +11,11 @@ Pydantic models in this package are typed convenience wrappers around
 already-validated documents.
 """
 
+from alz_schemas.evidence import (
+    EvidenceArtifact,
+    EvidenceProducer,
+    EvidenceProducerKind,
+)
 from alz_schemas.job import (
     ApprovalPolicy,
     BootstrapWorkloadParameters,
@@ -76,13 +81,17 @@ from alz_schemas.plan import (
     TargetKind,
 )
 from alz_schemas.signing import (
+    SIGNED_EVIDENCE_FIELDS,
     SIGNED_JOB_FIELDS,
     SIGNED_PLAN_FIELDS,
     canonicalize,
+    evidence_signable_bytes,
     job_signable_bytes,
     plan_signable_bytes,
+    sign_evidence,
     sign_job,
     sign_plan,
+    verify_evidence_signature,
     verify_job_signature,
     verify_plan_signature,
 )
@@ -91,6 +100,8 @@ from alz_schemas.validation import (
     SchemaValidationError,
     SignatureValidationError,
     ValidationError,
+    validate_evidence,
+    validate_evidence_structure,
     validate_job,
     validate_job_structure,
     validate_pack_control,
@@ -105,6 +116,7 @@ from alz_schemas.validation import (
 
 __all__ = [
     "MUTATING_OP_TYPES",
+    "SIGNED_EVIDENCE_FIELDS",
     "SIGNED_JOB_FIELDS",
     "SIGNED_PLAN_FIELDS",
     "ApplyTerraformModuleOp",
@@ -126,7 +138,10 @@ __all__ = [
     "EnforcementMode",
     "Environment",
     "EvaluateRuleOp",
+    "EvidenceArtifact",
     "EvidenceDefinition",
+    "EvidenceProducer",
+    "EvidenceProducerKind",
     "EvidenceSigning",
     "IntentDefinition",
     "IntentType",
@@ -163,13 +178,17 @@ __all__ = [
     "canonicalize",
     "compute_pack_manifest_hash",
     "compute_pack_tarball_hash",
+    "evidence_signable_bytes",
     "extract_pack_tarball",
     "job_signable_bytes",
     "load_pack",
     "load_pack_from_tarball",
     "plan_signable_bytes",
+    "sign_evidence",
     "sign_job",
     "sign_plan",
+    "validate_evidence",
+    "validate_evidence_structure",
     "validate_job",
     "validate_job_structure",
     "validate_pack_control",

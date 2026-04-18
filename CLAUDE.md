@@ -62,15 +62,19 @@ Keep this section updated as slices land so future sessions don't re-derive stat
 - Fixture pack at `packages/alz-schemas/tests/fixtures/pack/` is **minimal (1 control / 1 rule / 1 module / 1 evidence / 1 intent)** — the design doc spec is 5/15/3/6/1. Growing the pack to spec is pure content work.
 - Not yet done: `alz pack` CLI, pack-registry endpoint, standards-pack MCP server.
 
-### Month 3 — Runner + UI — started
-- Control-plane HTTP API with four endpoints:
+### Month 3 — Runner + UI — mostly done (lifecycle closed)
+- Control-plane HTTP API with eight endpoints:
   - `POST /v1/jobs` — validate signature + schema, persist, 201.
-  - `GET /v1/jobs/{id}` — return state + stored job + plan.
-  - `GET /v1/jobs/next?runner_id=...` — atomically lease oldest SUBMITTED job under `BEGIN IMMEDIATE`; 204 when empty.
+  - `GET /v1/jobs/{id}` — return state + stored job + plan + execution_result + evidence_artifacts.
+  - `GET /v1/jobs/next?runner_id=...&stage=interpret|execute` — atomically lease oldest SUBMITTED (interpret) or APPROVED (execute) job under `BEGIN IMMEDIATE`; 204 when empty. Default stage is `interpret`.
   - `POST /v1/jobs/{id}/plan` — validate plan signatures + lineage-matches-URL, transition to `awaiting_approval`, 202.
-- Status codes: 401 (bad signature / unknown key), 409 (duplicate / wrong state), 422 (schema / lineage mismatch), 404 (unknown job).
-- Job state machine currently covers `submitted → leased → awaiting_approval`. Next transitions (`approved → executing → attesting → complete/failed`) and their endpoints are not built.
-- Not yet done: approval endpoint, evidence upload endpoint, interpreter service (tests fake plans by hand), execute/attest stages, web UI, CLI, OIDC at the HTTP layer.
+  - `POST /v1/jobs/{id}/approvals` — verify approver signature against stored plan's canonical bytes, append to `plan.signatures.approvers`, transition to `approved`, 202. MVP threshold: 1 approval. Dedupes by `key_id`.
+  - `POST /v1/jobs/{id}/execution` — runner posts execution result `{status, runner_id, completed_at, operation_results}`; validates runner_id matches leased_by (403 on mismatch); success → `attesting`, failure → `failed`, 202.
+  - `POST /v1/jobs/{id}/evidence` — runner uploads a signed evidence artifact. Validates envelope schema + signature + `job_id`/`plan_id` lineage + `produced_by.id` matches leased_by + `evidence_id ∈ job.evidence_requirements`. Rejects duplicates by `(job_id, evidence_id)`. The artifact that satisfies the full required set flips the job to `complete`; partial uploads stay `attesting` and return `outstanding` in the response.
+- Evidence artifact envelope (design doc §4.3): `evidence_artifact.schema.json` + `EvidenceArtifact` pydantic model + `sign_evidence` / `verify_evidence_signature` + `validate_evidence`. Per-`evidence_id` payload schema validation is deliberately deferred to runner/control-plane integration with the standards pack — envelope only at the control plane.
+- Status codes: 401 (bad sig / unknown key), 403 (runner mismatch), 404 (unknown job), 409 (duplicate / wrong state), 422 (schema / lineage mismatch / evidence-not-required).
+- Job state machine now reaches `complete`: `submitted → leased → awaiting_approval → approved → executing → attesting → complete / failed`.
+- Not yet done: interpreter service (tests fake plans by hand), web UI, CLI, OIDC at the HTTP layer.
 
 ### Auth posture
 - Document-level ed25519 signatures are the only authenticity check today. The `KeyRegistry` is populated in-process at startup.
@@ -79,6 +83,11 @@ Keep this section updated as slices land so future sessions don't re-derive stat
 ### Job state machine (current)
 ```
 SUBMITTED ──(GET /v1/jobs/next)──▶ LEASED ──(POST /v1/jobs/{id}/plan)──▶ AWAITING_APPROVAL
+    ──(POST /v1/jobs/{id}/approvals)──▶ APPROVED
+    ──(GET /v1/jobs/next?stage=execute)──▶ EXECUTING
+    ──(POST /v1/jobs/{id}/execution, success)──▶ ATTESTING
+    ──(POST /v1/jobs/{id}/evidence × N, full set collected)──▶ COMPLETE
+    ──(POST /v1/jobs/{id}/execution, failure)──▶ FAILED
 ```
 
 ## Running things locally
@@ -88,6 +97,6 @@ This environment uses Python 3.12 in `.venv/`. `uv` is **not** installed despite
 - Tests: `.venv/Scripts/python.exe -m pytest packages/ -v`
 - Live end-to-end demo:
   - Shell 1: `.venv/Scripts/python.exe scripts/demo_server.py` (binds 127.0.0.1:8765, persists an ed25519 keypair to `.demo-key.json`).
-  - Shell 2: `.venv/Scripts/python.exe scripts/demo_client.py` (signs and drives a full submit → lease → plan upload → status read, plus duplicate-job and tampered-signature rejection).
+  - Shell 2: `.venv/Scripts/python.exe scripts/demo_client.py` (signs and drives a full submit → lease → plan → approve → execute-lease → execute-result → evidence × N → COMPLETE, plus duplicate-job and tampered-signature rejection).
 
 Both test runs and the live demo must stay green as new slices land.

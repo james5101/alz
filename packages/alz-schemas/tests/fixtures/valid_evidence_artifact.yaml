@@ -1,0 +1,20 @@
+# Template for a valid evidence artifact. Tests sign this on the fly with
+# the session-scoped test keypair, then mutate copies as needed. Payload
+# shape is opaque at the envelope layer; the pack owns per-evidence_id
+# payload schemas.
+evidence_artifact_id: 01HXXXGHSTJAB0000000000001
+evidence_schema_version: "1.0.0"
+evidence_id: iam-policy-hashes
+job_id: 01HXXXGHSTJAB0000000000002
+plan_id: 01HF8K2P3RQ5M7XZW4V8B6DQ9K
+produced_at: 2026-04-16T16:01:23Z
+produced_by:
+  kind: runner
+  id: acme-runner-01
+  version: "alz-runner@1.0.0"
+payload:
+  workspace: payments-ledger-staging
+  collected_at: "2026-04-16T16:01:20Z"
+  policies:
+    - arn: arn:aws:iam::123456789012:policy/payments-ledger-task
+      sha256: d2c3b4a5f6e7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3

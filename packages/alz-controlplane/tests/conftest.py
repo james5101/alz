@@ -24,7 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from fastapi.testclient import TestClient
 
 from alz_controlplane import AppConfig, KeyRegistry, create_app
-from alz_schemas.signing import sign_job, sign_plan
+from alz_schemas.signing import sign_evidence, sign_job, sign_plan
 
 TEST_KEY_ID = "test-key-2026-q2"
 
@@ -160,6 +160,90 @@ def fresh_signed_job(private_key: Ed25519PrivateKey) -> Callable[..., dict[str, 
         doc["job_id"] = _fresh_ulid()
         doc.update(overrides)
         return _sign_job_doc(doc, private_key)
+
+    return _make
+
+
+@pytest.fixture
+def approver_signature(
+    private_key: Ed25519PrivateKey,
+) -> Callable[..., dict[str, Any]]:
+    """Factory: returns an approver signature block over a given plan.
+
+    Signs the canonical plan bytes (which excludes the ``signatures``
+    block), so the same value verifies regardless of which other
+    signatures are attached.
+    """
+
+    def _make(
+        plan: dict[str, Any],
+        *,
+        key_id: str = TEST_KEY_ID,
+        approved_at: str = "2026-04-17T10:00:00Z",
+    ) -> dict[str, Any]:
+        sig = sign_plan(plan, private_key)
+        return {
+            "algorithm": "ed25519",
+            "key_id": key_id,
+            "value": base64.b64encode(sig).decode("ascii"),
+            "approved_at": approved_at,
+        }
+
+    return _make
+
+
+def _sign_evidence_doc(
+    doc: dict[str, Any], private_key: Ed25519PrivateKey
+) -> dict[str, Any]:
+    normalized = _json_normalize(copy.deepcopy(doc))
+    assert isinstance(normalized, dict)
+    normalized.pop("signature", None)
+    sig = sign_evidence(normalized, private_key)
+    normalized["signature"] = {
+        "algorithm": "ed25519",
+        "key_id": TEST_KEY_ID,
+        "value": base64.b64encode(sig).decode("ascii"),
+    }
+    return normalized
+
+
+@pytest.fixture
+def fresh_signed_evidence(
+    private_key: Ed25519PrivateKey,
+) -> Callable[..., dict[str, Any]]:
+    """Factory: returns a signed evidence artifact tied to a job + plan.
+
+    Default ``evidence_id`` is ``iam_policy_hashes`` — one of the values
+    in the shared bootstrap job fixture's ``evidence_requirements``.
+    Default ``produced_by.id`` is ``runner-a`` to match the default
+    execute-stage lease.
+    """
+
+    def _make(
+        *,
+        job_id: str,
+        plan_id: str,
+        evidence_id: str = "iam_policy_hashes",
+        runner_id: str = "runner-a",
+        payload: dict[str, Any] | None = None,
+        **overrides: Any,
+    ) -> dict[str, Any]:
+        doc: dict[str, Any] = {
+            "evidence_artifact_id": _fresh_ulid(),
+            "evidence_schema_version": "1.0.0",
+            "evidence_id": evidence_id,
+            "job_id": job_id,
+            "plan_id": plan_id,
+            "produced_at": "2026-04-17T14:00:00Z",
+            "produced_by": {
+                "kind": "runner",
+                "id": runner_id,
+                "version": "alz-runner@1.0.0",
+            },
+            "payload": payload if payload is not None else {"stub": True},
+        }
+        doc.update(overrides)
+        return _sign_evidence_doc(doc, private_key)
 
     return _make
 

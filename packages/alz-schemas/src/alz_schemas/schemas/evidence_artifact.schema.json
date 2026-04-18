@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-landing-zones.dev/schemas/evidence_artifact/v1.0.0",
+  "title": "EvidenceArtifact",
+  "description": "A single signed evidence artifact produced by the attest stage. See design doc §4.3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidence_artifact_id",
+    "evidence_schema_version",
+    "evidence_id",
+    "job_id",
+    "plan_id",
+    "produced_at",
+    "produced_by",
+    "payload",
+    "signature"
+  ],
+  "properties": {
+    "evidence_artifact_id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "ULID for this artifact (distinct from evidence_id)."
+    },
+    "evidence_schema_version": { "type": "string", "const": "1.0.0" },
+    "evidence_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*[a-z0-9]$",
+      "description": "Matches a value in the owning job's evidence_requirements array."
+    },
+    "job_id": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$" },
+    "plan_id": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$" },
+    "produced_at": { "type": "string", "format": "date-time" },
+    "produced_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["runner"] },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "description": "Opaque at this layer. The pack's evidence definition owns the per-evidence_id payload schema; control plane validates only the envelope."
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "value"],
+      "properties": {
+        "algorithm": { "type": "string", "const": "ed25519" },
+        "key_id": { "type": "string", "minLength": 1 },
+        "value": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

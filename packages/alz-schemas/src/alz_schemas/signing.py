@@ -60,6 +60,19 @@ SIGNED_PLAN_FIELDS: tuple[str, ...] = (
     "review_summary",
 )
 
+#: Evidence-artifact fields covered by the signature. The ``signature``
+#: block is deliberately excluded.
+SIGNED_EVIDENCE_FIELDS: tuple[str, ...] = (
+    "evidence_artifact_id",
+    "evidence_schema_version",
+    "evidence_id",
+    "job_id",
+    "plan_id",
+    "produced_at",
+    "produced_by",
+    "payload",
+)
+
 
 def canonicalize(doc: Mapping[str, Any]) -> bytes:
     """Return RFC 8785 (JCS) canonical JSON bytes of ``doc``.
@@ -130,6 +143,36 @@ def verify_plan_signature(
     """Return True iff ``signature`` verifies against the canonical plan bytes."""
     try:
         public_key.verify(signature, plan_signable_bytes(plan_doc))
+    except InvalidSignature:
+        return False
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Evidence artifact signing
+# ---------------------------------------------------------------------------
+
+
+def evidence_signable_bytes(artifact: Mapping[str, Any]) -> bytes:
+    """Canonical bytes that an evidence artifact's signature covers."""
+    return canonicalize(_project(artifact, SIGNED_EVIDENCE_FIELDS))
+
+
+def sign_evidence(
+    artifact: Mapping[str, Any], private_key: Ed25519PrivateKey
+) -> bytes:
+    """Produce an ed25519 signature over the canonical evidence artifact bytes."""
+    return private_key.sign(evidence_signable_bytes(artifact))
+
+
+def verify_evidence_signature(
+    artifact: Mapping[str, Any],
+    signature: bytes,
+    public_key: Ed25519PublicKey,
+) -> bool:
+    """Return True iff ``signature`` verifies against the canonical evidence bytes."""
+    try:
+        public_key.verify(signature, evidence_signable_bytes(artifact))
     except InvalidSignature:
         return False
     return True
